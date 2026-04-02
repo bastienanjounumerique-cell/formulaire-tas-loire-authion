@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>TAS Loire Authion – Demande de transport</title>
+  <script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -29,21 +30,10 @@
       padding: 24px 30px;
       text-align: center;
     }
-    .header img {
-      max-width: 180px;
-      margin-bottom: 12px;
-    }
-    .header h1 {
-      font-size: 1.3rem;
-      font-weight: 600;
-      letter-spacing: 0.3px;
-    }
-    .form-body {
-      padding: 30px;
-    }
-    .field {
-      margin-bottom: 22px;
-    }
+    .header img { max-width: 180px; margin-bottom: 12px; }
+    .header h1 { font-size: 1.3rem; font-weight: 600; }
+    .form-body { padding: 30px; }
+    .field { margin-bottom: 22px; }
     label {
       display: block;
       font-size: 0.85rem;
@@ -63,26 +53,22 @@
       color: #222;
       background: white;
       transition: border-color 0.2s;
-      appearance: none;
     }
     input[type="date"]:focus, select:focus, textarea:focus {
       outline: none;
       border-color: #1a5276;
       box-shadow: 0 0 0 3px rgba(26,82,118,0.1);
     }
-    select:disabled {
+    select:disabled, input:disabled {
       background: #f5f7fa;
       color: #aaa;
       cursor: not-allowed;
     }
     textarea { resize: vertical; min-height: 80px; }
-    .hint {
-      font-size: 0.78rem;
-      color: #888;
-      margin-top: 5px;
-    }
+    .hint { font-size: 0.78rem; color: #888; margin-top: 5px; }
     .hint.loading { color: #1a5276; }
     .hint.error { color: #c0392b; }
+    .hint.ok { color: #27ae60; }
     .btn {
       width: 100%;
       padding: 14px;
@@ -119,11 +105,7 @@
       text-align: center;
       margin-top: 20px;
     }
-    .separator {
-      border: none;
-      border-top: 1.5px solid #eee;
-      margin: 24px 0;
-    }
+    .separator { border: none; border-top: 1.5px solid #eee; margin: 24px 0; }
     .section-title {
       font-size: 0.8rem;
       font-weight: 700;
@@ -132,9 +114,19 @@
       letter-spacing: 1px;
       margin-bottom: 18px;
     }
+    #loading-overlay {
+      position: fixed; inset: 0;
+      background: rgba(255,255,255,0.85);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem; color: #1a5276; font-weight: 600;
+      z-index: 999;
+    }
   </style>
 </head>
 <body>
+
+<div id="loading-overlay">⏳ Chargement des données...</div>
+
 <div class="card">
   <div class="header">
     <img src="https://www.loire-authion.fr/medias/2016/11/Logo-Loire-Authion-420x280.jpg" alt="Loire Authion" onerror="this.style.display='none'"/>
@@ -169,7 +161,7 @@
     <div class="field">
       <label>Transporteur bénévole <span class="required">*</span></label>
       <select id="transporteur" disabled>
-        <option value="">— Sélectionnez d'abord la commune et la date de transport —</option>
+        <option value="">— Sélectionnez d'abord la commune et la date —</option>
       </select>
       <div class="hint" id="hint_transporteur">Sélectionnez d'abord la commune et la date de transport</div>
     </div>
@@ -177,7 +169,7 @@
     <div class="field">
       <label>Personne transportée <span class="required">*</span></label>
       <select id="beneficiaire" disabled>
-        <option value="">— Sélectionnez d'abord la commune et la date de transport —</option>
+        <option value="">— Sélectionnez d'abord la commune et la date —</option>
       </select>
       <div class="hint" id="hint_beneficiaire">Sélectionnez d'abord la commune et la date de transport</div>
     </div>
@@ -206,58 +198,19 @@
 
     <button class="btn" id="btn_submit" disabled onclick="submitForm()">Envoyer la demande</button>
     <div class="success-msg" id="success_msg">✅ Demande enregistrée avec succès !</div>
-    <div class="error-msg" id="error_msg">❌ Une erreur est survenue. Veuillez réessayer.</div>
+    <div class="error-msg" id="error_msg"></div>
   </div>
 </div>
 
 <script>
-  // =============================================
-  // CONFIGURATION — à adapter si besoin
-  // =============================================
-  const API_KEY  = '37zNdDu8dRxBtJruPzRj85';
-  const BASE_URL = 'https://grist.numerique.gouv.fr';
-  const DOC_ID   = '37zNdDu8dRxB';
-
-  // Cache des données
+  // Données chargées depuis Grist
   let communes      = [];
   let transporteurs = [];
   let beneficiaires = [];
   let motifs        = [];
   let destinations  = [];
 
-  // =============================================
-  // Appel API Grist
-  // =============================================
-  async function gristFetch(table, filter = null) {
-    let url = `${BASE_URL}/api/docs/${DOC_ID}/tables/${table}/records`;
-    if (filter) {
-      url += '?filter=' + encodeURIComponent(JSON.stringify(filter));
-    }
-    const res = await fetch(url, {
-      headers: { 'Authorization': `Bearer ${API_KEY}` }
-    });
-    if (!res.ok) throw new Error(`Erreur API (${res.status})`);
-    const data = await res.json();
-    return data.records;
-  }
-
-  async function gristPost(table, fields) {
-    const url = `${BASE_URL}/api/docs/${DOC_ID}/tables/${table}/records`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${API_KEY}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({ records: [{ fields }] })
-    });
-    if (!res.ok) throw new Error(`Erreur API (${res.status})`);
-    return await res.json();
-  }
-
-  // =============================================
-  // Utilitaires
-  // =============================================
+  // ── Utilitaires ──────────────────────────────
   function setHint(id, msg, type = '') {
     const el = document.getElementById(id);
     el.textContent = msg;
@@ -265,7 +218,6 @@
   }
 
   function getAnnee(dateStr) {
-    // Retourne l'année de la date de transport
     return dateStr ? new Date(dateStr).getFullYear().toString() : null;
   }
 
@@ -281,104 +233,24 @@
     sel.disabled = items.length === 0;
   }
 
-  // =============================================
-  // Chargement initial
-  // =============================================
-  async function init() {
-    try {
-      // Charger les communes
-      const recs = await gristFetch('Commune_Deleguee');
-      communes = recs.map(r => ({ id: r.id, nom: r.fields.Commune_Deleguee }))
-                     .filter(c => c.nom);
-      // Charger motifs et destinations (pas de filtre)
-      const mRecs = await gristFetch('TMotif');
-      motifs = mRecs.map(r => ({ id: r.id, label: r.fields.Motif })).filter(m => m.label);
-      const dRecs = await gristFetch('TDestination');
-      destinations = dRecs.map(r => ({ id: r.id, label: r.fields.Destination })).filter(d => d.label);
-    } catch(e) {
-      setHint('hint_commune', '❌ Impossible de charger les données Grist : ' + e.message, 'error');
-    }
+  function toGristDate(str) {
+    return str ? Math.floor(new Date(str).getTime() / 1000) : null;
   }
 
-  // =============================================
-  // Événements
-  // =============================================
-  document.getElementById('date_appel').addEventListener('change', function() {
-    const val = this.value;
-    const communeSel = document.getElementById('commune');
-    if (val) {
-      populateSelect('commune', communes, c => c.id, c => c.nom, '— Sélectionnez une commune —');
-      communeSel.disabled = false;
-      setHint('hint_commune', '');
-    } else {
-      communeSel.disabled = true;
-      setHint('hint_commune', 'Veuillez d\'abord saisir la date d\'appel');
-    }
-    resetFrom('commune');
-  });
-
-  document.getElementById('commune').addEventListener('change', async function() {
-    resetFrom('date_transport');
-    if (!this.value) return;
-
-    // Activer date transport
-    const dtInput = document.getElementById('date_transport');
-    dtInput.disabled = false;
-    setHint('hint_date_transport', 'Sélectionnez la date du transport');
-
-    // Activer motifs et destinations
-    populateSelect('motif', motifs, m => m.id, m => m.label, '— Sélectionnez un motif —');
-    populateSelect('destination', destinations, d => d.id, d => d.label, '— Sélectionnez une destination —');
-  });
-
-  document.getElementById('date_transport').addEventListener('change', async function() {
-    resetFrom('transporteur');
-    const communeId = parseInt(document.getElementById('commune').value);
-    const annee     = getAnnee(this.value);
-    if (!communeId || !annee) return;
-
-    setHint('hint_transporteur', 'Chargement...', 'loading');
-    setHint('hint_beneficiaire', 'Chargement...', 'loading');
-
-    try {
-      // Charger transporteurs filtrés par commune
-      const tRecs = await gristFetch('TTransporteur');
-      transporteurs = tRecs
-        .filter(r => r.fields.Commune === communeId && r.fields.Annee === annee)
-        .map(r => ({ id: r.id, nom: r.fields.Transporteur_benevole }))
-        .filter(t => t.nom);
-
-      // Charger bénéficiaires filtrés par commune
-      const bRecs = await gristFetch('TBeneficiaire');
-      beneficiaires = bRecs
-        .filter(r => r.fields.Commune === communeId && r.fields.Annee === annee)
-        .map(r => ({ id: r.id, nom: r.fields.Personne_transportee }))
-        .filter(b => b.nom);
-
-      if (transporteurs.length === 0) {
-        setHint('hint_transporteur', `⚠️ Aucun transporteur pour cette commune en ${annee}`, 'error');
-      } else {
-        populateSelect('transporteur', transporteurs, t => t.id, t => t.nom, '— Sélectionnez un transporteur —');
-        setHint('hint_transporteur', `${transporteurs.length} transporteur(s) disponible(s)`);
+  function resetFrom(fieldId) {
+    const order = ['commune','date_transport','transporteur','beneficiaire','motif','destination'];
+    const idx = order.indexOf(fieldId);
+    for (let i = idx; i < order.length; i++) {
+      const el = document.getElementById(order[i]);
+      if (el.tagName === 'SELECT') {
+        el.innerHTML = '<option value="">—</option>';
       }
-
-      if (beneficiaires.length === 0) {
-        setHint('hint_beneficiaire', `⚠️ Aucune personne inscrite pour cette commune en ${annee}`, 'error');
-      } else {
-        populateSelect('beneficiaire', beneficiaires, b => b.id, b => b.nom, '— Sélectionnez une personne —');
-        setHint('hint_beneficiaire', `${beneficiaires.length} personne(s) disponible(s)`);
-      }
-
-      checkFormReady();
-    } catch(e) {
-      setHint('hint_transporteur', '❌ Erreur de chargement : ' + e.message, 'error');
+      el.disabled = true;
     }
-  });
-
-  ['transporteur','beneficiaire','motif','destination'].forEach(id => {
-    document.getElementById(id).addEventListener('change', checkFormReady);
-  });
-  document.getElementById('details').addEventListener('input', checkFormReady);
+    document.getElementById('btn_submit').disabled = true;
+    document.getElementById('success_msg').style.display = 'none';
+    document.getElementById('error_msg').style.display = 'none';
+  }
 
   function checkFormReady() {
     const ok = document.getElementById('date_appel').value
@@ -392,34 +264,79 @@
     document.getElementById('btn_submit').disabled = !ok;
   }
 
-  function resetFrom(fieldId) {
-    const order = ['commune','date_transport','transporteur','beneficiaire','motif','destination'];
-    const idx = order.indexOf(fieldId);
-    for (let i = idx; i < order.length; i++) {
-      const el = document.getElementById(order[i]);
+  // ── Événements ───────────────────────────────
+  document.getElementById('date_appel').addEventListener('change', function() {
+    resetFrom('commune');
+    if (!this.value) {
+      setHint('hint_commune', 'Veuillez d\'abord saisir la date d\'appel');
+      return;
+    }
+    populateSelect('commune', communes, c => c.id, c => c.nom, '— Sélectionnez une commune —');
+    document.getElementById('commune').disabled = false;
+    setHint('hint_commune', '');
+  });
+
+  document.getElementById('commune').addEventListener('change', function() {
+    resetFrom('date_transport');
+    if (!this.value) return;
+    document.getElementById('date_transport').disabled = false;
+    setHint('hint_date_transport', 'Sélectionnez la date du transport');
+    // Motifs et destinations disponibles dès la commune choisie
+    populateSelect('motif', motifs, m => m.id, m => m.label, '— Sélectionnez un motif —');
+    populateSelect('destination', destinations, d => d.id, d => d.label, '— Sélectionnez une destination —');
+    document.getElementById('motif').disabled = false;
+    document.getElementById('destination').disabled = false;
+  });
+
+  document.getElementById('date_transport').addEventListener('change', function() {
+    // Réinitialiser seulement transporteur et bénéficiaire
+    ['transporteur','beneficiaire'].forEach(id => {
+      const el = document.getElementById(id);
       el.innerHTML = '<option value="">—</option>';
       el.disabled = true;
-    }
+    });
     document.getElementById('btn_submit').disabled = true;
-    document.getElementById('success_msg').style.display = 'none';
-    document.getElementById('error_msg').style.display = 'none';
-  }
 
-  // =============================================
-  // Soumission
-  // =============================================
+    const communeId = parseInt(document.getElementById('commune').value);
+    const annee = getAnnee(this.value);
+    if (!communeId || !annee) return;
+
+    setHint('hint_transporteur', 'Chargement...', 'loading');
+    setHint('hint_beneficiaire', 'Chargement...', 'loading');
+
+    // Filtrer transporteurs
+    const tFiltres = transporteurs.filter(t => t.commune === communeId && t.annee === annee);
+    const bFiltres = beneficiaires.filter(b => b.commune === communeId && b.annee === annee);
+
+    if (tFiltres.length === 0) {
+      setHint('hint_transporteur', `⚠️ Aucun transporteur pour cette commune en ${annee}`, 'error');
+    } else {
+      populateSelect('transporteur', tFiltres, t => t.id, t => t.nom, '— Sélectionnez un transporteur —');
+      setHint('hint_transporteur', `${tFiltres.length} transporteur(s) disponible(s)`, 'ok');
+    }
+
+    if (bFiltres.length === 0) {
+      setHint('hint_beneficiaire', `⚠️ Aucune personne inscrite pour cette commune en ${annee}`, 'error');
+    } else {
+      populateSelect('beneficiaire', bFiltres, b => b.id, b => b.nom, '— Sélectionnez une personne —');
+      setHint('hint_beneficiaire', `${bFiltres.length} personne(s) disponible(s)`, 'ok');
+    }
+
+    checkFormReady();
+  });
+
+  ['transporteur','beneficiaire','motif','destination'].forEach(id => {
+    document.getElementById(id).addEventListener('change', checkFormReady);
+  });
+  document.getElementById('details').addEventListener('input', checkFormReady);
+
+  // ── Soumission ───────────────────────────────
   async function submitForm() {
     const btn = document.getElementById('btn_submit');
     btn.disabled = true;
     btn.textContent = 'Envoi en cours...';
     document.getElementById('success_msg').style.display = 'none';
     document.getElementById('error_msg').style.display = 'none';
-
-    const dateTransportStr = document.getElementById('date_transport').value;
-    const dateAppelStr     = document.getElementById('date_appel').value;
-
-    // Conversion date → timestamp Unix (jours depuis epoch pour Grist Date)
-    const toGristDate = (str) => str ? Math.floor(new Date(str).getTime() / 1000) : null;
 
     const fields = {
       Commune_Deleguee:      parseInt(document.getElementById('commune').value),
@@ -428,30 +345,89 @@
       Motif:                 parseInt(document.getElementById('motif').value),
       Destination:           parseInt(document.getElementById('destination').value),
       Details:               document.getElementById('details').value.trim(),
-      Date_Transport:        toGristDate(dateTransportStr),
-      Date_Appel:            toGristDate(dateAppelStr),
+      Date_Transport:        toGristDate(document.getElementById('date_transport').value),
+      Date_Appel:            toGristDate(document.getElementById('date_appel').value),
     };
 
     try {
-      await gristPost('Demandes_Beneficiaires', fields);
+      await grist.docApi.applyUserActions([
+        ['AddRecord', 'Demandes_Beneficiaires', null, fields]
+      ]);
       document.getElementById('success_msg').style.display = 'block';
-      // Réinitialiser le formulaire
+      // Reset
       document.querySelectorAll('input[type=date]').forEach(i => i.value = '');
       document.getElementById('details').value = '';
       resetFrom('commune');
       document.getElementById('commune').disabled = true;
       document.getElementById('date_transport').disabled = true;
+      setHint('hint_commune', 'Veuillez d\'abord saisir la date d\'appel');
     } catch(e) {
-      document.getElementById('error_msg').textContent = '❌ Erreur : ' + e.message;
-      document.getElementById('error_msg').style.display = 'block';
+      const errEl = document.getElementById('error_msg');
+      errEl.textContent = '❌ Erreur : ' + e.message;
+      errEl.style.display = 'block';
     }
 
     btn.disabled = false;
     btn.textContent = 'Envoyer la demande';
   }
 
-  // Lancement
-  init();
+  // ── Initialisation via API Grist native ──────
+  grist.ready({
+    requiredAccess: 'full',
+    columns: []
+  });
+
+  grist.onOptions(async () => {
+    try {
+      // Charger toutes les données via l'API Grist native
+      const [cRecs, tRecs, bRecs, mRecs, dRecs] = await Promise.all([
+        grist.docApi.fetchTable('Commune_Deleguee'),
+        grist.docApi.fetchTable('TTransporteur'),
+        grist.docApi.fetchTable('TBeneficiaire'),
+        grist.docApi.fetchTable('TMotif'),
+        grist.docApi.fetchTable('TDestination'),
+      ]);
+
+      // Communes
+      communes = cRecs.id.map((id, i) => ({
+        id,
+        nom: cRecs.Commune_Deleguee[i]
+      })).filter(c => c.nom);
+
+      // Transporteurs
+      transporteurs = tRecs.id.map((id, i) => ({
+        id,
+        nom: tRecs.Transporteur_benevole[i],
+        commune: tRecs.Commune[i],
+        annee: tRecs.Annee[i]
+      })).filter(t => t.nom);
+
+      // Bénéficiaires
+      beneficiaires = bRecs.id.map((id, i) => ({
+        id,
+        nom: bRecs.Personne_transportee[i],
+        commune: bRecs.Commune[i],
+        annee: bRecs.Annee[i]
+      })).filter(b => b.nom);
+
+      // Motifs
+      motifs = mRecs.id.map((id, i) => ({
+        id,
+        label: mRecs.Motif[i]
+      })).filter(m => m.label);
+
+      // Destinations
+      destinations = dRecs.id.map((id, i) => ({
+        id,
+        label: dRecs.Destination[i]
+      })).filter(d => d.label);
+
+      document.getElementById('loading-overlay').style.display = 'none';
+
+    } catch(e) {
+      document.getElementById('loading-overlay').textContent = '❌ Erreur de chargement : ' + e.message;
+    }
+  });
 </script>
 </body>
 </html>
