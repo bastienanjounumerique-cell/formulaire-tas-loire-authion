@@ -192,7 +192,7 @@
     </div>
 
     <div class="field">
-      <label>Détails / Informations complémentaires <span class="required">*</span></label>
+      <label>Détails / Informations complémentaires</label>
       <textarea id="details" placeholder="Informations complémentaires sur le trajet..."></textarea>
     </div>
 
@@ -260,7 +260,7 @@
       && document.getElementById('beneficiaire').value
       && document.getElementById('motif').value
       && document.getElementById('destination').value
-      && document.getElementById('details').value.trim();
+      ;
     document.getElementById('btn_submit').disabled = !ok;
   }
 
