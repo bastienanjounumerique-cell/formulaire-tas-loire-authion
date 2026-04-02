@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>TAS Loire Authion – Demande de transport</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #f0f4f8;
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 30px 15px;
+    }
+    .card {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+      width: 100%;
+      max-width: 600px;
+      overflow: hidden;
+    }
+    .header {
+      background: #1a5276;
+      color: white;
+      padding: 24px 30px;
+      text-align: center;
+    }
+    .header img {
+      max-width: 180px;
+      margin-bottom: 12px;
+    }
+    .header h1 {
+      font-size: 1.3rem;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+    .form-body {
+      padding: 30px;
+    }
+    .field {
+      margin-bottom: 22px;
+    }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #333;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    label .required { color: #c0392b; margin-left: 3px; }
+    input[type="date"], select, textarea {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1.5px solid #ccd6e0;
+      border-radius: 8px;
+      font-size: 1rem;
+      color: #222;
+      background: white;
+      transition: border-color 0.2s;
+      appearance: none;
+    }
+    input[type="date"]:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: #1a5276;
+      box-shadow: 0 0 0 3px rgba(26,82,118,0.1);
+    }
+    select:disabled {
+      background: #f5f7fa;
+      color: #aaa;
+      cursor: not-allowed;
+    }
+    textarea { resize: vertical; min-height: 80px; }
+    .hint {
+      font-size: 0.78rem;
+      color: #888;
+      margin-top: 5px;
+    }
+    .hint.loading { color: #1a5276; }
+    .hint.error { color: #c0392b; }
+    .btn {
+      width: 100%;
+      padding: 14px;
+      background: #1a5276;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+      margin-top: 10px;
+    }
+    .btn:hover { background: #154360; }
+    .btn:disabled { background: #aaa; cursor: not-allowed; }
+    .success-msg {
+      display: none;
+      background: #e8f8f5;
+      border: 1.5px solid #27ae60;
+      border-radius: 8px;
+      padding: 16px;
+      color: #1e8449;
+      text-align: center;
+      font-weight: 600;
+      margin-top: 20px;
+    }
+    .error-msg {
+      display: none;
+      background: #fdecea;
+      border: 1.5px solid #c0392b;
+      border-radius: 8px;
+      padding: 16px;
+      color: #c0392b;
+      text-align: center;
+      margin-top: 20px;
+    }
+    .separator {
+      border: none;
+      border-top: 1.5px solid #eee;
+      margin: 24px 0;
+    }
+    .section-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #1a5276;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 18px;
+    }
+  </style>
+</head>
+<body>
+<div class="card">
+  <div class="header">
+    <img src="https://www.loire-authion.fr/medias/2016/11/Logo-Loire-Authion-420x280.jpg" alt="Loire Authion" onerror="this.style.display='none'"/>
+    <h1>Demande de transport bénévole</h1>
+  </div>
+  <div class="form-body">
+
+    <div class="section-title">📋 Informations de la demande</div>
+
+    <div class="field">
+      <label>Date d'appel <span class="required">*</span></label>
+      <input type="date" id="date_appel" />
+    </div>
+
+    <div class="field">
+      <label>Commune déléguée <span class="required">*</span></label>
+      <select id="commune" disabled>
+        <option value="">— Sélectionnez une commune —</option>
+      </select>
+      <div class="hint" id="hint_commune">Veuillez d'abord saisir la date d'appel</div>
+    </div>
+
+    <hr class="separator"/>
+    <div class="section-title">🚗 Transport</div>
+
+    <div class="field">
+      <label>Date du transport <span class="required">*</span></label>
+      <input type="date" id="date_transport" disabled />
+      <div class="hint" id="hint_date_transport">Sélectionnez d'abord une commune</div>
+    </div>
+
+    <div class="field">
+      <label>Transporteur bénévole <span class="required">*</span></label>
+      <select id="transporteur" disabled>
+        <option value="">— Sélectionnez d'abord la commune et la date de transport —</option>
+      </select>
+      <div class="hint" id="hint_transporteur">Sélectionnez d'abord la commune et la date de transport</div>
+    </div>
+
+    <div class="field">
+      <label>Personne transportée <span class="required">*</span></label>
+      <select id="beneficiaire" disabled>
+        <option value="">— Sélectionnez d'abord la commune et la date de transport —</option>
+      </select>
+      <div class="hint" id="hint_beneficiaire">Sélectionnez d'abord la commune et la date de transport</div>
+    </div>
+
+    <hr class="separator"/>
+    <div class="section-title">📍 Détails du trajet</div>
+
+    <div class="field">
+      <label>Motif <span class="required">*</span></label>
+      <select id="motif" disabled>
+        <option value="">— Sélectionnez d'abord la commune —</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>Destination <span class="required">*</span></label>
+      <select id="destination" disabled>
+        <option value="">— Sélectionnez d'abord la commune —</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>Détails / Informations complémentaires <span class="required">*</span></label>
+      <textarea id="details" placeholder="Informations complémentaires sur le trajet..."></textarea>
+    </div>
+
+    <button class="btn" id="btn_submit" disabled onclick="submitForm()">Envoyer la demande</button>
+    <div class="success-msg" id="success_msg">✅ Demande enregistrée avec succès !</div>
+    <div class="error-msg" id="error_msg">❌ Une erreur est survenue. Veuillez réessayer.</div>
+  </div>
+</div>
+
+<script>
+  // =============================================
+  // CONFIGURATION — à adapter si besoin
+  // =============================================
+  const API_KEY  = '37zNdDu8dRxBtJruPzRj85';
+  const BASE_URL = 'https://grist.numerique.gouv.fr';
+  const DOC_ID   = '37zNdDu8dRxB';
+
+  // Cache des données
+  let communes      = [];
+  let transporteurs = [];
+  let beneficiaires = [];
+  let motifs        = [];
+  let destinations  = [];
+
+  // =============================================
+  // Appel API Grist
+  // =============================================
+  async function gristFetch(table, filter = null) {
+    let url = `${BASE_URL}/api/docs/${DOC_ID}/tables/${table}/records`;
+    if (filter) {
+      url += '?filter=' + encodeURIComponent(JSON.stringify(filter));
+    }
+    const res = await fetch(url, {
+      headers: { 'Authorization': `Bearer ${API_KEY}` }
+    });
+    if (!res.ok) throw new Error(`Erreur API (${res.status})`);
+    const data = await res.json();
+    return data.records;
+  }
+
+  async function gristPost(table, fields) {
+    const url = `${BASE_URL}/api/docs/${DOC_ID}/tables/${table}/records`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${API_KEY}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ records: [{ fields }] })
+    });
+    if (!res.ok) throw new Error(`Erreur API (${res.status})`);
+    return await res.json();
+  }
+
+  // =============================================
+  // Utilitaires
+  // =============================================
+  function setHint(id, msg, type = '') {
+    const el = document.getElementById(id);
+    el.textContent = msg;
+    el.className = 'hint' + (type ? ' ' + type : '');
+  }
+
+  function getAnnee(dateStr) {
+    // Retourne l'année de la date de transport
+    return dateStr ? new Date(dateStr).getFullYear().toString() : null;
+  }
+
+  function populateSelect(selectId, items, valueFn, labelFn, placeholder) {
+    const sel = document.getElementById(selectId);
+    sel.innerHTML = `<option value="">${placeholder}</option>`;
+    items.forEach(item => {
+      const opt = document.createElement('option');
+      opt.value = valueFn(item);
+      opt.textContent = labelFn(item);
+      sel.appendChild(opt);
+    });
+    sel.disabled = items.length === 0;
+  }
+
+  // =============================================
+  // Chargement initial
+  // =============================================
+  async function init() {
+    try {
+      // Charger les communes
+      const recs = await gristFetch('Commune_Deleguee');
+      communes = recs.map(r => ({ id: r.id, nom: r.fields.Commune_Deleguee }))
+                     .filter(c => c.nom);
+      // Charger motifs et destinations (pas de filtre)
+      const mRecs = await gristFetch('TMotif');
+      motifs = mRecs.map(r => ({ id: r.id, label: r.fields.Motif })).filter(m => m.label);
+      const dRecs = await gristFetch('TDestination');
+      destinations = dRecs.map(r => ({ id: r.id, label: r.fields.Destination })).filter(d => d.label);
+    } catch(e) {
+      setHint('hint_commune', '❌ Impossible de charger les données Grist : ' + e.message, 'error');
+    }
+  }
+
+  // =============================================
+  // Événements
+  // =============================================
+  document.getElementById('date_appel').addEventListener('change', function() {
+    const val = this.value;
+    const communeSel = document.getElementById('commune');
+    if (val) {
+      populateSelect('commune', communes, c => c.id, c => c.nom, '— Sélectionnez une commune —');
+      communeSel.disabled = false;
+      setHint('hint_commune', '');
+    } else {
+      communeSel.disabled = true;
+      setHint('hint_commune', 'Veuillez d\'abord saisir la date d\'appel');
+    }
+    resetFrom('commune');
+  });
+
+  document.getElementById('commune').addEventListener('change', async function() {
+    resetFrom('date_transport');
+    if (!this.value) return;
+
+    // Activer date transport
+    const dtInput = document.getElementById('date_transport');
+    dtInput.disabled = false;
+    setHint('hint_date_transport', 'Sélectionnez la date du transport');
+
+    // Activer motifs et destinations
+    populateSelect('motif', motifs, m => m.id, m => m.label, '— Sélectionnez un motif —');
+    populateSelect('destination', destinations, d => d.id, d => d.label, '— Sélectionnez une destination —');
+  });
+
+  document.getElementById('date_transport').addEventListener('change', async function() {
+    resetFrom('transporteur');
+    const communeId = parseInt(document.getElementById('commune').value);
+    const annee     = getAnnee(this.value);
+    if (!communeId || !annee) return;
+
+    setHint('hint_transporteur', 'Chargement...', 'loading');
+    setHint('hint_beneficiaire', 'Chargement...', 'loading');
+
+    try {
+      // Charger transporteurs filtrés par commune
+      const tRecs = await gristFetch('TTransporteur');
+      transporteurs = tRecs
+        .filter(r => r.fields.Commune === communeId && r.fields.Annee === annee)
+        .map(r => ({ id: r.id, nom: r.fields.Transporteur_benevole }))
+        .filter(t => t.nom);
+
+      // Charger bénéficiaires filtrés par commune
+      const bRecs = await gristFetch('TBeneficiaire');
+      beneficiaires = bRecs
+        .filter(r => r.fields.Commune === communeId && r.fields.Annee === annee)
+        .map(r => ({ id: r.id, nom: r.fields.Personne_transportee }))
+        .filter(b => b.nom);
+
+      if (transporteurs.length === 0) {
+        setHint('hint_transporteur', `⚠️ Aucun transporteur pour cette commune en ${annee}`, 'error');
+      } else {
+        populateSelect('transporteur', transporteurs, t => t.id, t => t.nom, '— Sélectionnez un transporteur —');
+        setHint('hint_transporteur', `${transporteurs.length} transporteur(s) disponible(s)`);
+      }
+
+      if (beneficiaires.length === 0) {
+        setHint('hint_beneficiaire', `⚠️ Aucune personne inscrite pour cette commune en ${annee}`, 'error');
+      } else {
+        populateSelect('beneficiaire', beneficiaires, b => b.id, b => b.nom, '— Sélectionnez une personne —');
+        setHint('hint_beneficiaire', `${beneficiaires.length} personne(s) disponible(s)`);
+      }
+
+      checkFormReady();
+    } catch(e) {
+      setHint('hint_transporteur', '❌ Erreur de chargement : ' + e.message, 'error');
+    }
+  });
+
+  ['transporteur','beneficiaire','motif','destination'].forEach(id => {
+    document.getElementById(id).addEventListener('change', checkFormReady);
+  });
+  document.getElementById('details').addEventListener('input', checkFormReady);
+
+  function checkFormReady() {
+    const ok = document.getElementById('date_appel').value
+      && document.getElementById('commune').value
+      && document.getElementById('date_transport').value
+      && document.getElementById('transporteur').value
+      && document.getElementById('beneficiaire').value
+      && document.getElementById('motif').value
+      && document.getElementById('destination').value
+      && document.getElementById('details').value.trim();
+    document.getElementById('btn_submit').disabled = !ok;
+  }
+
+  function resetFrom(fieldId) {
+    const order = ['commune','date_transport','transporteur','beneficiaire','motif','destination'];
+    const idx = order.indexOf(fieldId);
+    for (let i = idx; i < order.length; i++) {
+      const el = document.getElementById(order[i]);
+      el.innerHTML = '<option value="">—</option>';
+      el.disabled = true;
+    }
+    document.getElementById('btn_submit').disabled = true;
+    document.getElementById('success_msg').style.display = 'none';
+    document.getElementById('error_msg').style.display = 'none';
+  }
+
+  // =============================================
+  // Soumission
+  // =============================================
+  async function submitForm() {
+    const btn = document.getElementById('btn_submit');
+    btn.disabled = true;
+    btn.textContent = 'Envoi en cours...';
+    document.getElementById('success_msg').style.display = 'none';
+    document.getElementById('error_msg').style.display = 'none';
+
+    const dateTransportStr = document.getElementById('date_transport').value;
+    const dateAppelStr     = document.getElementById('date_appel').value;
+
+    // Conversion date → timestamp Unix (jours depuis epoch pour Grist Date)
+    const toGristDate = (str) => str ? Math.floor(new Date(str).getTime() / 1000) : null;
+
+    const fields = {
+      Commune_Deleguee:      parseInt(document.getElementById('commune').value),
+      Transporteur_benevole: parseInt(document.getElementById('transporteur').value),
+      Personne_transportee:  parseInt(document.getElementById('beneficiaire').value),
+      Motif:                 parseInt(document.getElementById('motif').value),
+      Destination:           parseInt(document.getElementById('destination').value),
+      Details:               document.getElementById('details').value.trim(),
+      Date_Transport:        toGristDate(dateTransportStr),
+      Date_Appel:            toGristDate(dateAppelStr),
+    };
+
+    try {
+      await gristPost('Demandes_Beneficiaires', fields);
+      document.getElementById('success_msg').style.display = 'block';
+      // Réinitialiser le formulaire
+      document.querySelectorAll('input[type=date]').forEach(i => i.value = '');
+      document.getElementById('details').value = '';
+      resetFrom('commune');
+      document.getElementById('commune').disabled = true;
+      document.getElementById('date_transport').disabled = true;
+    } catch(e) {
+      document.getElementById('error_msg').textContent = '❌ Erreur : ' + e.message;
+      document.getElementById('error_msg').style.display = 'block';
+    }
+
+    btn.disabled = false;
+    btn.textContent = 'Envoyer la demande';
+  }
+
+  // Lancement
+  init();
+</script>
+</body>
+</html>
